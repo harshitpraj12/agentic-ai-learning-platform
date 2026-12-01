@@ -1,2 +1,7 @@
-// roles: API/service/store module scaffold. Implement alongside its feature page.
-export {};
+export const ROLES = {
+  STUDENT: "student",
+  INSTRUCTOR: "instructor",
+  ADMIN: "admin",
+};
+
+export default ROLES;

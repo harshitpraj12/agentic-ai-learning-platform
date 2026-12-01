@@ -1,6 +1,5 @@
-
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -14,7 +13,12 @@ import {
   Target,
   ShieldCheck,
   CheckCircle2,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
+import toast from "react-hot-toast";
+import useAuth from "../../../../../shared/hooks/useAuth";
+import authApi from "../../../../../shared/api/authApi";
 import "./LoginPage.css";
 
 const initialValues = {
@@ -36,8 +40,8 @@ function validateForm(values) {
 
   if (!values.password) {
     errors.password = "Please enter your password.";
-  } else if (values.password.length < 8) {
-    errors.password = "Your password must contain at least 8 characters.";
+  } else if (values.password.length < 6) {
+    errors.password = "Your password must contain at least 6 characters.";
   }
 
   return errors;
@@ -63,11 +67,13 @@ const benefits = [
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
 
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (event) => {
     const { name, value, checked, type } = event.target;
@@ -82,23 +88,53 @@ export default function LoginPage() {
       [name]: "",
       form: "",
     }));
-
-    setSubmitted(false);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     const validationErrors = validateForm(values);
     setErrors(validationErrors);
-    setSubmitted(false);
 
     if (Object.keys(validationErrors).length > 0) {
       return;
     }
 
-    // UI-only stage: no API call or authentication is performed here.
-    setSubmitted(true);
+    setIsSubmitting(true);
+    try {
+      const data = await authApi.login({
+        email: values.email.trim(),
+        password: values.password,
+      });
+
+      const userData = {
+        id: data.userId,
+        name: data.name,
+        email: data.email,
+        role: data.role ? data.role.toLowerCase() : "student",
+      };
+
+      login(userData, data.token);
+      toast.success(`Welcome back, ${data.name || "Learner"}!`);
+
+      const destination =
+        location.state?.from?.pathname ||
+        (userData.role === "admin" ? "/admin/dashboard" : "/student/dashboard");
+
+      navigate(destination, { replace: true });
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Sign-in failed. Please verify your email and password.";
+      setErrors((prev) => ({
+        ...prev,
+        form: message,
+      }));
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -211,6 +247,24 @@ export default function LoginPage() {
           </div>
 
           <form className="edu-login__form" onSubmit={handleSubmit} noValidate>
+            {errors.form && (
+              <div
+                className="edu-login__notice"
+                style={{
+                  background: "rgba(239, 68, 68, 0.1)",
+                  borderColor: "rgba(239, 68, 68, 0.3)",
+                  color: "#ef4444",
+                }}
+                role="alert"
+              >
+                <AlertCircle size={18} />
+                <span>
+                  <strong>Sign-in failed</strong>
+                  <small>{errors.form}</small>
+                </span>
+              </div>
+            )}
+
             <div className="edu-login__field">
               <label htmlFor="login-email">Email address</label>
               <div
@@ -229,6 +283,7 @@ export default function LoginPage() {
                   onChange={handleChange}
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "login-email-error" : undefined}
+                  disabled={isSubmitting}
                 />
               </div>
               {errors.email && (
@@ -267,6 +322,7 @@ export default function LoginPage() {
                   aria-describedby={
                     errors.password ? "login-password-error" : undefined
                   }
+                  disabled={isSubmitting}
                 />
                 <button
                   type="button"
@@ -274,6 +330,7 @@ export default function LoginPage() {
                   onClick={() => setShowPassword((current) => !current)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
+                  tabIndex={-1}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -292,6 +349,7 @@ export default function LoginPage() {
                 name="rememberMe"
                 checked={values.rememberMe}
                 onChange={handleChange}
+                disabled={isSubmitting}
               />
               <span className="edu-login__custom-checkbox">
                 <CheckCircle2 size={13} />
@@ -299,22 +357,22 @@ export default function LoginPage() {
               <span>Keep me signed in</span>
             </label>
 
-            {submitted && (
-              <div className="edu-login__notice" role="status">
-                <CheckCircle2 size={18} />
-                <span>
-                  <strong>Validation successful!</strong>
-                  <small>
-                    Your form is ready. Account sign-in will work after API
-                    integration.
-                  </small>
-                </span>
-              </div>
-            )}
-
-            <button type="submit" className="edu-login__submit">
-              <span>Sign in to EduAgent</span>
-              <ArrowRight size={18} />
+            <button
+              type="submit"
+              className="edu-login__submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  <span>Signing in...</span>
+                </>
+              ) : (
+                <>
+                  <span>Sign in to EduAgent</span>
+                  <ArrowRight size={18} />
+                </>
+              )}
             </button>
 
             <p className="edu-login__security-note">

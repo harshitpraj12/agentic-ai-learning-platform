@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -14,8 +13,11 @@ import {
   Sparkles,
   Target,
   WandSparkles,
+  Loader2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import roadmapApi from "../../../../../shared/api/roadmapApi";
 
 const initialForm = {
   goal: "",
@@ -98,7 +100,7 @@ function SelectionCard({ selected, onClick, children }) {
             color: "#20243A",
           }}
         >
-          <Check size={12} />
+          <Check size={12} strokeWidth={3} />
         </span>
       )}
     </button>
@@ -107,17 +109,17 @@ function SelectionCard({ selected, onClick, children }) {
 
 export default function GenerateRoadmapPage() {
   const navigate = useNavigate();
+
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState("");
-  const [prepared, setPrepared] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
     setError("");
-    setPrepared(false);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!form.goal.trim()) {
@@ -130,9 +132,25 @@ export default function GenerateRoadmapPage() {
       return;
     }
 
-    // The form is ready for the roadmap-generation API.
-    // No AI request is sent until the backend endpoint is connected.
-    setPrepared(true);
+    setIsGenerating(true);
+    try {
+      const generated = await roadmapApi.generateRoadmap({
+        goal: form.goal.trim(),
+        level: form.level,
+        duration: form.duration,
+        hours_per_day: form.hours,
+        preference: form.preference,
+      });
+
+      toast.success("AI Roadmap successfully generated!");
+      navigate("/student/roadmaps");
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || "Failed to generate roadmap.";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   return (
@@ -180,22 +198,22 @@ export default function GenerateRoadmapPage() {
             }}
           >
             <Sparkles size={14} />
-            PERSONALIZED LEARNING
+            AI-POWERED ROADMAP CREATOR
           </span>
 
-          <h1 className="mt-5 text-3xl font-bold leading-tight sm:text-4xl">
-            Build your next learning journey.
+          <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            Shape a learning path tailored to your ambitions.
           </h1>
 
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-white/75 sm:text-base">
-            Tell us what you want to achieve. Define your pace, choose how
-            you learn best, and prepare a roadmap tailored to your goal.
+          <p className="mt-3 text-base leading-7 opacity-85">
+            Tell us what you want to achieve, your current level, and your preferred study schedule.
+            Our Agentic AI Planner synthesizes a milestone-driven curriculum with actionable modules and lessons.
           </p>
 
-          <div className="mt-6 flex flex-wrap gap-4 text-xs text-white/80">
+          <div className="mt-6 flex flex-wrap items-center gap-5 text-xs opacity-75">
             <span className="inline-flex items-center gap-2">
-              <Target size={15} />
-              Goal-oriented
+              <Compass size={15} />
+              Goal-focused roadmap
             </span>
             <span className="inline-flex items-center gap-2">
               <Clock3 size={15} />
@@ -379,15 +397,25 @@ export default function GenerateRoadmapPage() {
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold transition hover:-translate-y-0.5 hover:opacity-90"
+              disabled={isGenerating}
+              className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold transition hover:-translate-y-0.5 hover:opacity-90 disabled:opacity-50"
               style={{
                 backgroundColor: "var(--brass)",
                 color: "#20243A",
               }}
             >
-              <WandSparkles size={17} />
-              Prepare my roadmap
-              <ArrowRight size={17} />
+              {isGenerating ? (
+                <>
+                  <Loader2 size={17} className="animate-spin" />
+                  Generating with AI Agent...
+                </>
+              ) : (
+                <>
+                  <WandSparkles size={17} />
+                  Generate AI Roadmap
+                  <ArrowRight size={17} />
+                </>
+              )}
             </button>
           </div>
         </motion.form>
@@ -451,56 +479,14 @@ export default function GenerateRoadmapPage() {
             >
               <Lightbulb size={20} />
             </div>
-            <h3 className="mt-4 font-bold">Make your goal specific</h3>
+            <h3 className="mt-4 font-bold">Agentic AI Planning</h3>
             <p
               className="mt-2 text-sm leading-6"
               style={{ color: "var(--muted)" }}
             >
-              Instead of “learn programming,” try “learn Java fundamentals
-              and solve 50 DSA problems in eight weeks.”
+              Our multi-step agent breaks down your target into weekly modules, structured lessons, and actionable milestones.
             </p>
           </section>
-
-          {prepared && (
-            <motion.section
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-2xl border p-5"
-              style={{
-                backgroundColor: "var(--surface)",
-                borderColor: "var(--brass)",
-              }}
-            >
-              <div
-                className="flex h-10 w-10 items-center justify-center rounded-xl"
-                style={{
-                  backgroundColor: "var(--surface-soft)",
-                  color: "var(--brass)",
-                }}
-              >
-                <Check size={20} />
-              </div>
-
-              <h3 className="mt-3 font-bold">Your settings are ready</h3>
-              <p
-                className="mt-2 text-sm leading-6"
-                style={{ color: "var(--muted)" }}
-              >
-                Your input has been validated. Connect the roadmap-generation
-                API to turn these settings into an actual AI-generated plan.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => navigate("/student/roadmaps")}
-                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold"
-                style={{ color: "var(--brass)" }}
-              >
-                Back to roadmaps
-                <ArrowRight size={15} />
-              </button>
-            </motion.section>
-          )}
         </aside>
       </div>
     </div>

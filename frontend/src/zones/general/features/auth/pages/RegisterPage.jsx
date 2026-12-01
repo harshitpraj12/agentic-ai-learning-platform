@@ -1,6 +1,5 @@
-
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -16,7 +15,12 @@ import {
   CheckCircle2,
   ShieldCheck,
   GraduationCap,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
+import toast from "react-hot-toast";
+import useAuth from "../../../../../shared/hooks/useAuth";
+import authApi from "../../../../../shared/api/authApi";
 import "./RegisterPage.css";
 
 const initialValues = {
@@ -73,8 +77,8 @@ const benefits = [
   },
   {
     icon: Target,
-    title: "Make every step count",
-    description: "Break big ambitions into achievable milestones.",
+    title: "Clear, step-by-step milestones",
+    description: "Follow customized roadmaps from start to finish.",
   },
   {
     icon: BookOpen,
@@ -84,11 +88,14 @@ const benefits = [
 ];
 
 export default function RegisterPage() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [registered, setRegistered] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (event) => {
     const { name, value, checked, type } = event.target;
@@ -103,23 +110,57 @@ export default function RegisterPage() {
       [name]: "",
       form: "",
     }));
-
-    setRegistered(false);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     const validationErrors = validateRegistration(values);
     setErrors(validationErrors);
-    setRegistered(false);
 
     if (Object.keys(validationErrors).length > 0) {
       return;
     }
 
-    // UI-only stage: do not create an account until the backend is connected.
-    setRegistered(true);
+    setIsSubmitting(true);
+    try {
+      // 1. Call registration endpoint
+      await authApi.register({
+        name: values.name.trim(),
+        email: values.email.trim(),
+        password: values.password,
+      });
+
+      toast.success("Account created successfully! Signing you in...");
+
+      // 2. Automatically log in the user
+      const loginData = await authApi.login({
+        email: values.email.trim(),
+        password: values.password,
+      });
+
+      const userData = {
+        id: loginData.userId,
+        name: loginData.name,
+        email: loginData.email,
+        role: loginData.role ? loginData.role.toLowerCase() : "student",
+      };
+
+      login(userData, loginData.token);
+      navigate("/student/dashboard", { replace: true });
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Registration failed. Please check your information and try again.";
+      setErrors((prev) => ({
+        ...prev,
+        form: message,
+      }));
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -236,6 +277,24 @@ export default function RegisterPage() {
             onSubmit={handleSubmit}
             noValidate
           >
+            {errors.form && (
+              <div
+                className="edu-register__notice"
+                style={{
+                  background: "rgba(239, 68, 68, 0.1)",
+                  borderColor: "rgba(239, 68, 68, 0.3)",
+                  color: "#ef4444",
+                }}
+                role="alert"
+              >
+                <AlertCircle size={18} />
+                <span>
+                  <strong>Account creation failed</strong>
+                  <small>{errors.form}</small>
+                </span>
+              </div>
+            )}
+
             <div className="edu-register__field">
               <label htmlFor="register-name">Full name</label>
               <div
@@ -255,6 +314,7 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   aria-invalid={Boolean(errors.name)}
                   aria-describedby={errors.name ? "register-name-error" : undefined}
+                  disabled={isSubmitting}
                 />
               </div>
               {errors.name && (
@@ -282,6 +342,7 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "register-email-error" : undefined}
+                  disabled={isSubmitting}
                 />
               </div>
               {errors.email && (
@@ -311,6 +372,7 @@ export default function RegisterPage() {
                   aria-describedby={
                     errors.password ? "register-password-error" : undefined
                   }
+                  disabled={isSubmitting}
                 />
                 <button
                   type="button"
@@ -318,6 +380,7 @@ export default function RegisterPage() {
                   onClick={() => setShowPassword((current) => !current)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
+                  tabIndex={-1}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -354,6 +417,7 @@ export default function RegisterPage() {
                       ? "register-confirm-password-error"
                       : undefined
                   }
+                  disabled={isSubmitting}
                 />
                 <button
                   type="button"
@@ -367,6 +431,7 @@ export default function RegisterPage() {
                       : "Show confirmation password"
                   }
                   aria-pressed={showConfirmPassword}
+                  tabIndex={-1}
                 >
                   {showConfirmPassword ? (
                     <EyeOff size={18} />
@@ -393,6 +458,7 @@ export default function RegisterPage() {
                   checked={values.acceptTerms}
                   onChange={handleChange}
                   aria-invalid={Boolean(errors.acceptTerms)}
+                  disabled={isSubmitting}
                 />
                 <span className="edu-register__checkbox">
                   <CheckCircle2 size={13} />
@@ -419,22 +485,22 @@ export default function RegisterPage() {
               )}
             </div>
 
-            {registered && (
-              <div className="edu-register__notice" role="status">
-                <CheckCircle2 size={18} />
-                <span>
-                  <strong>All checks passed!</strong>
-                  <small>
-                    Your form is valid. Account creation will be enabled when
-                    the registration API is connected.
-                  </small>
-                </span>
-              </div>
-            )}
-
-            <button type="submit" className="edu-register__submit">
-              <span>Create my account</span>
-              <ArrowRight size={18} />
+            <button
+              type="submit"
+              className="edu-register__submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  <span>Creating your account...</span>
+                </>
+              ) : (
+                <>
+                  <span>Create my account</span>
+                  <ArrowRight size={18} />
+                </>
+              )}
             </button>
 
             <p className="edu-register__security">

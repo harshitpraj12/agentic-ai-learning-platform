@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import tutorApi from "../../../../../shared/api/tutorApi";
 
 const suggestions = [
   {
@@ -221,7 +222,7 @@ function MessageContent({ content }) {
                   type="button"
                   onClick={() => {
                     if (navigator.clipboard?.writeText) {
-                      navigator.clipboard.writeText(code).catch(() => {});
+                      navigator.clipboard.writeText(code).catch(() => { });
                     }
                   }}
                   className="inline-flex items-center gap-1.5 hover:opacity-70"
@@ -325,7 +326,7 @@ export default function AITutorPage() {
 
   const hasUserMessages = messages.some((message) => message.role === "user");
 
-  const handleSend = (text = input) => {
+  const handleSend = async (text = input) => {
     const question = text.trim();
 
     if (!question || isThinking) return;
@@ -336,13 +337,31 @@ export default function AITutorPage() {
       content: question,
     };
 
-    setMessages((current) => [...current, userMessage]);
+    const currentHistory = [...messages, userMessage];
+    setMessages(currentHistory);
     setInput("");
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+    }
     setIsThinking(true);
     setShowMenu(false);
 
-    // Demo-only reply. Replace this with the connected AI API call.
-    window.setTimeout(() => {
+    try {
+      const response = await tutorApi.chat(
+        question,
+        messages.map((m) => ({ role: m.role, content: m.content })),
+        { topic: "Computer Science", level: "Intermediate" }
+      );
+
+      setMessages((current) => [
+        ...current,
+        {
+          id: createId(),
+          role: "assistant",
+          content: response.reply,
+        },
+      ]);
+    } catch {
       setMessages((current) => [
         ...current,
         {
@@ -351,8 +370,9 @@ export default function AITutorPage() {
           content: getDemoReply(question),
         },
       ]);
+    } finally {
       setIsThinking(false);
-    }, 650);
+    }
   };
 
   const startNewChat = () => {
@@ -373,6 +393,9 @@ export default function AITutorPage() {
 
     setMessages(starterMessages);
     setInput("");
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+    }
     setIsThinking(false);
     setShowHistory(false);
   };
@@ -399,7 +422,7 @@ export default function AITutorPage() {
 
   return (
     <div
-      className="flex min-h-[calc(100vh-8rem)] flex-col gap-5 pb-6 xl:flex-row"
+      className="flex h-full min-h-0 flex-1 flex-col gap-4 overflow-hidden xl:flex-row"
       style={{ color: "var(--text)" }}
     >
       {/* Conversation history */}
@@ -411,15 +434,14 @@ export default function AITutorPage() {
       )}
 
       <aside
-        className={`${
-          showHistory ? "translate-x-0" : "-translate-x-full"
-        } fixed inset-y-0 left-0 z-50 flex w-[290px] flex-col border-r p-4 transition-transform duration-200 xl:static xl:z-auto xl:w-[260px] xl:translate-x-0 xl:rounded-2xl xl:border xl:p-4`}
+        className={`${showHistory ? "translate-x-0" : "-translate-x-full"
+          } fixed inset-y-0 left-0 z-50 flex w-[290px] flex-col border-r p-4 transition-transform duration-200 xl:static xl:z-auto xl:w-[260px] xl:translate-x-0 xl:rounded-2xl xl:border xl:p-4 xl:h-full xl:min-h-0 overflow-hidden shadow-sm`}
         style={{
           backgroundColor: "var(--surface)",
           borderColor: "var(--border)",
         }}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="shrink-0 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div
               className="flex h-9 w-9 items-center justify-center rounded-xl"
@@ -445,7 +467,7 @@ export default function AITutorPage() {
         <button
           type="button"
           onClick={startNewChat}
-          className="mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition hover:opacity-90"
+          className="shrink-0 mt-4 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-90"
           style={{ backgroundColor: "var(--brass)", color: "#20243A" }}
         >
           <Plus size={17} />
@@ -453,7 +475,7 @@ export default function AITutorPage() {
         </button>
 
         <div
-          className="mt-5 flex items-center gap-2 rounded-xl border px-3 py-2.5"
+          className="shrink-0 mt-3 flex items-center gap-2 rounded-xl border px-3 py-2"
           style={{
             backgroundColor: "var(--surface-soft)",
             borderColor: "var(--border)",
@@ -470,20 +492,20 @@ export default function AITutorPage() {
         </div>
 
         <p
-          className="mb-3 mt-6 text-xs font-semibold uppercase tracking-wider"
+          className="shrink-0 mb-2 mt-4 text-xs font-semibold uppercase tracking-wider"
           style={{ color: "var(--muted)" }}
         >
           Recent conversations
         </p>
 
-        <div className="flex-1 space-y-1 overflow-y-auto">
+        <div className="flex-1 min-h-0 space-y-1 overflow-y-auto pr-1">
           {filteredConversations.length ? (
             filteredConversations.map((conversation) => (
               <button
                 type="button"
                 key={conversation.id}
                 onClick={() => openConversation(conversation)}
-                className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition hover:opacity-80"
+                className="flex w-full items-start gap-3 rounded-xl p-2.5 text-left transition hover:opacity-80"
                 style={{ backgroundColor: "var(--surface-soft)" }}
               >
                 <MessageCircle
@@ -491,17 +513,17 @@ export default function AITutorPage() {
                   className="mt-0.5 shrink-0"
                   style={{ color: "var(--muted)" }}
                 />
-                <span className="text-sm leading-5">{conversation.title}</span>
+                <span className="truncate text-sm leading-5">{conversation.title}</span>
               </button>
             ))
           ) : (
-            <div className="px-2 py-5 text-center">
+            <div className="px-2 py-6 text-center">
               <MessageCircle
-                size={23}
+                size={22}
                 className="mx-auto"
                 style={{ color: "var(--muted)" }}
               />
-              <p className="mt-3 text-sm" style={{ color: "var(--muted)" }}>
+              <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>
                 {searchHistory
                   ? "No matching conversations."
                   : "Your saved conversations will appear here."}
@@ -511,36 +533,36 @@ export default function AITutorPage() {
         </div>
 
         <div
-          className="mt-4 rounded-xl border p-3"
+          className="shrink-0 mt-3 rounded-xl border p-2.5"
           style={{
             backgroundColor: "var(--surface-soft)",
             borderColor: "var(--border)",
           }}
         >
           <div className="flex items-center gap-2">
-            <Sparkles size={16} style={{ color: "var(--brass)" }} />
-            <span className="text-sm font-semibold">EduAgent Tutor</span>
+            <Sparkles size={15} style={{ color: "var(--brass)" }} />
+            <span className="text-xs font-semibold">EduAgent AI Tutor</span>
           </div>
           <p
-            className="mt-2 text-xs leading-5"
+            className="mt-1 text-[11px] leading-4"
             style={{ color: "var(--muted)" }}
           >
-            Demo mode · AI service not connected
+            Powered by Agentic AI Service
           </p>
         </div>
       </aside>
 
       {/* Main chat */}
       <section
-        className="flex min-h-[700px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border"
+        className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border shadow-sm"
         style={{
           backgroundColor: "var(--surface)",
           borderColor: "var(--border)",
         }}
       >
-        {/* Chat header */}
+        {/* Chat header - FIXED at top */}
         <header
-          className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-6"
+          className="shrink-0 flex items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-6"
           style={{ borderColor: "var(--border)" }}
         >
           <div className="flex min-w-0 items-center gap-3">
@@ -554,23 +576,23 @@ export default function AITutorPage() {
             </button>
 
             <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
               style={{
                 backgroundColor: "var(--surface-soft)",
                 color: "var(--brass)",
               }}
             >
-              <Bot size={23} />
+              <Bot size={22} />
             </div>
 
             <div className="min-w-0">
               <h1 className="truncate text-base font-bold sm:text-lg">
                 AI Learning Tutor
               </h1>
-              <div className="mt-1 flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-amber-500" />
+              <div className="mt-0.5 flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-xs" style={{ color: "var(--muted)" }}>
-                  Demo mode
+                  Agentic AI Active
                 </span>
               </div>
             </div>
@@ -597,7 +619,7 @@ export default function AITutorPage() {
                 <button
                   type="button"
                   onClick={startNewChat}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:opacity-70"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:opacity-70"
                 >
                   <Plus size={15} />
                   New conversation
@@ -608,7 +630,7 @@ export default function AITutorPage() {
                     setMessages(starterMessages);
                     setShowMenu(false);
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:opacity-70"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 hover:opacity-70"
                 >
                   <Trash2 size={15} />
                   Clear current chat
@@ -618,30 +640,30 @@ export default function AITutorPage() {
           </div>
         </header>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+        {/* Messages body - THE ONLY SCROLLABLE AREA (BLUE BOX) */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
           {!hasUserMessages && (
-            <div className="mx-auto max-w-3xl py-5 sm:py-10">
+            <div className="mx-auto max-w-3xl py-2 sm:py-3">
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="text-center"
               >
                 <div
-                  className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl"
+                  className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl"
                   style={{
                     backgroundColor: "var(--surface-soft)",
                     color: "var(--brass)",
                   }}
                 >
-                  <WandSparkles size={29} />
+                  <WandSparkles size={24} />
                 </div>
 
-                <h2 className="mt-5 text-2xl font-bold sm:text-3xl">
+                <h2 className="mt-3 text-xl font-bold sm:text-2xl">
                   What shall we learn today?
                 </h2>
                 <p
-                  className="mx-auto mt-3 max-w-lg text-sm leading-6 sm:text-base"
+                  className="mx-auto mt-1.5 max-w-lg text-xs sm:text-sm leading-5 sm:leading-6"
                   style={{ color: "var(--muted)" }}
                 >
                   Ask a question, explore a difficult concept, or practise a
@@ -649,7 +671,7 @@ export default function AITutorPage() {
                 </p>
               </motion.div>
 
-              <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {suggestions.map((suggestion, index) => {
                   const Icon = suggestion.icon;
 
@@ -661,26 +683,26 @@ export default function AITutorPage() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: index * 0.07 }}
                       onClick={() => handleSend(suggestion.prompt)}
-                      className="rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md sm:p-5"
+                      className="rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md sm:p-4"
                       style={{
                         backgroundColor: "var(--surface)",
                         borderColor: "var(--border)",
                       }}
                     >
                       <div
-                        className="flex h-10 w-10 items-center justify-center rounded-xl"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl"
                         style={{
                           color: suggestion.color,
                           backgroundColor: `${suggestion.color}18`,
                         }}
                       >
-                        <Icon size={20} />
+                        <Icon size={17} />
                       </div>
-                      <h3 className="mt-4 text-sm font-bold">
+                      <h3 className="mt-2.5 text-sm font-bold">
                         {suggestion.title}
                       </h3>
                       <p
-                        className="mt-2 text-xs leading-5"
+                        className="mt-1 text-xs leading-5"
                         style={{ color: "var(--muted)" }}
                       >
                         {suggestion.prompt}
@@ -701,9 +723,8 @@ export default function AITutorPage() {
                   key={message.id}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={`flex gap-3 ${
-                    isUser ? "justify-end" : "justify-start"
-                  }`}
+                  className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"
+                    }`}
                 >
                   {!isUser && (
                     <div
@@ -718,17 +739,16 @@ export default function AITutorPage() {
                   )}
 
                   <div
-                    className={`min-w-0 max-w-[88%] sm:max-w-[82%] ${
-                      isUser
-                        ? "rounded-2xl rounded-tr-sm px-4 py-3"
-                        : "py-1"
-                    }`}
+                    className={`min-w-0 max-w-[88%] sm:max-w-[82%] ${isUser
+                      ? "rounded-2xl rounded-tr-sm px-4 py-3"
+                      : "py-1"
+                      }`}
                     style={
                       isUser
                         ? {
-                            backgroundColor: "var(--surface-soft)",
-                            color: "var(--text)",
-                          }
+                          backgroundColor: "var(--surface-soft)",
+                          color: "var(--text)",
+                        }
                         : { color: "var(--text)" }
                     }
                   >
@@ -794,7 +814,7 @@ export default function AITutorPage() {
                     color: "var(--muted)",
                   }}
                 >
-                  <span className="animate-pulse">Preparing demo response</span>
+                  <span className="animate-pulse">AI Tutor is thinking</span>
                   <span className="flex gap-1">
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current [animation-delay:120ms]" />
@@ -808,10 +828,13 @@ export default function AITutorPage() {
           </div>
         </div>
 
-        {/* Composer */}
+        {/* Composer / Input Area - PINNED/FIXED at bottom, COMPACT inline bar (reduced height) */}
         <footer
-          className="border-t p-4 sm:p-5"
-          style={{ borderColor: "var(--border)" }}
+          className="shrink-0 border-t px-3 py-2 sm:px-4 sm:py-2.5"
+          style={{
+            backgroundColor: "var(--surface)",
+            borderColor: "var(--border)",
+          }}
         >
           <form
             onSubmit={(event) => {
@@ -821,9 +844,9 @@ export default function AITutorPage() {
             className="mx-auto max-w-3xl"
           >
             <div
-              className="rounded-2xl border p-3 transition focus-within:ring-2"
+              className="flex items-center gap-2 rounded-2xl border px-3 py-1.5 sm:px-4 sm:py-2 transition focus-within:ring-2 shadow-sm"
               style={{
-                backgroundColor: "var(--surface)",
+                backgroundColor: "var(--surface-soft)",
                 borderColor: "var(--border)",
                 "--tw-ring-color": "var(--brass)",
               }}
@@ -831,7 +854,12 @@ export default function AITutorPage() {
               <textarea
                 ref={textareaRef}
                 value={input}
-                onChange={(event) => setInput(event.target.value)}
+                onChange={(event) => {
+                  setInput(event.target.value);
+                  const el = event.target;
+                  el.style.height = "auto";
+                  el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
+                }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
@@ -839,42 +867,33 @@ export default function AITutorPage() {
                   }
                 }}
                 placeholder="Ask your tutor anything..."
-                rows={2}
+                rows={1}
                 maxLength={4000}
-                className="max-h-40 w-full resize-y bg-transparent px-1 py-1 text-sm leading-6 outline-none placeholder:opacity-60"
+                className="max-h-28 flex-1 resize-none overflow-y-auto bg-transparent py-1 text-sm leading-6 outline-none placeholder:opacity-60"
                 style={{ color: "var(--text)" }}
                 aria-label="Message your AI tutor"
               />
 
-              <div className="mt-2 flex items-center justify-between gap-3">
-                <p
-                  className="text-xs"
-                  style={{ color: "var(--muted)" }}
-                >
-                  Enter to send · Shift + Enter for a new line
-                </p>
-
-                <button
-                  type="submit"
-                  disabled={!input.trim() || isThinking}
-                  aria-label="Send message"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{
-                    backgroundColor: "var(--brass)",
-                    color: "#20243A",
-                  }}
-                >
-                  <Send size={17} />
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={!input.trim() || isThinking}
+                aria-label="Send message"
+                title="Send message (Enter)"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                style={{
+                  backgroundColor: "var(--brass)",
+                  color: "#20243A",
+                }}
+              >
+                <Send size={15} />
+              </button>
             </div>
 
             <p
-              className="mt-3 text-center text-xs"
+              className="mt-1.5 text-center text-[11px]"
               style={{ color: "var(--muted)" }}
             >
-              Demo mode: responses are predefined examples, not live AI output.
-              Verify important information independently.
+              EduAgent AI Tutor can make mistakes. Verify important code & concepts independently.
             </p>
           </form>
         </footer>

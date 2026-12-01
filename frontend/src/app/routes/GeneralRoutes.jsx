@@ -1,4 +1,3 @@
-
 import { Route, Routes } from "react-router-dom";
 
 // General Zone pages
@@ -9,9 +8,10 @@ import ResourcesPage from "../../zones/general/features/resources/pages/Resource
 import AboutPage from "../../zones/general/features/about/pages/AboutPage";
 import ContactPage from "../../zones/general/features/contact/pages/ContactPage";
 import LoginPage from "../../zones/general/features/auth/pages/LoginPage";
-import RegisterPage from "../..//zones/general/features/auth/pages/RegisterPage";
+import RegisterPage from "../../zones/general/features/auth/pages/RegisterPage";
 import ForgotPasswordPage from "../../zones/general/features/auth/pages/ForgotPasswordPage";
 import ResetPasswordPage from "../../zones/general/features/auth/pages/ResetPasswordPage";
+import UnauthorizedPage from "../../zones/general/features/auth/pages/UnauthorizedPage";
 
 export default function GeneralRoutes() {
   return (
@@ -30,8 +30,9 @@ export default function GeneralRoutes() {
 
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />}/>
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/unauthorized" element={<UnauthorizedPage />} />
     </Routes>
   );
 }
