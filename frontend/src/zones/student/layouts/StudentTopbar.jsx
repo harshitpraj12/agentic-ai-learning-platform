@@ -44,7 +44,7 @@ export default function StudentTopbar({ onMenuClick }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl">
+    <header className="shrink-0 sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl">
       <div className="flex min-h-[76px] items-center gap-3 px-4 sm:px-6 lg:px-8">
 
         {/* Mobile Menu */}
